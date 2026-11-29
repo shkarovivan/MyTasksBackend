@@ -58,6 +58,7 @@ func newGoogleAuth(clientID string, allowDev bool) *googleAuth {
 func (g *googleAuth) verifyToken(ctx context.Context, token string) (userInfo, error) {
 	if g.allowDev {
 		if sub, ok := strings.CutPrefix(token, "dev:"); ok && sub != "" {
+			authVerifications.WithLabelValues("dev").Inc()
 			return userInfo{Sub: sub, Email: sub + "@dev.invalid"}, nil
 		}
 	}
@@ -67,6 +68,8 @@ func (g *googleAuth) verifyToken(ctx context.Context, token string) (userInfo, e
 	if c, ok := g.tokens[sum]; ok {
 		g.mu.Unlock()
 		if time.Now().Before(c.exp) {
+			authVerifications.WithLabelValues("cache_hit").Inc()
+			authCacheSize.Set(float64(len(g.tokens)))
 			return c.user, nil
 		}
 	} else {
@@ -75,31 +78,39 @@ func (g *googleAuth) verifyToken(ctx context.Context, token string) (userInfo, e
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, googleTokenInfoURL+token, nil)
 	if err != nil {
+		authVerifications.WithLabelValues("failed").Inc()
 		return userInfo{}, err
 	}
 	resp, err := g.httpClient.Do(req)
 	if err != nil {
+		authVerifications.WithLabelValues("google_unreachable").Inc()
 		return userInfo{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		authVerifications.WithLabelValues("invalid").Inc()
 		return userInfo{}, errors.New("tokeninfo returned " + resp.Status)
 	}
 
 	var info tokenInfoResponse
 	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, maxBodyBytes)).Decode(&info); err != nil {
+		authVerifications.WithLabelValues("failed").Inc()
 		return userInfo{}, err
 	}
 	if info.Sub == "" {
+		authVerifications.WithLabelValues("invalid").Inc()
 		return userInfo{}, errors.New("tokeninfo response has no sub")
 	}
 	if info.Iss != "accounts.google.com" && info.Iss != "https://accounts.google.com" {
+		authVerifications.WithLabelValues("invalid").Inc()
 		return userInfo{}, errors.New("unexpected iss: " + info.Iss)
 	}
 	if info.Aud != g.clientID {
+		authVerifications.WithLabelValues("invalid").Inc()
 		return userInfo{}, errors.New("aud does not match GOOGLE_CLIENT_ID")
 	}
 	if time.Now().Unix() >= info.Exp {
+		authVerifications.WithLabelValues("expired").Inc()
 		return userInfo{}, errors.New("token expired")
 	}
 
@@ -114,6 +125,8 @@ func (g *googleAuth) verifyToken(ctx context.Context, token string) (userInfo, e
 		}
 	}
 	g.mu.Unlock()
+	authVerifications.WithLabelValues("ok").Inc()
+	authCacheSize.Set(float64(len(g.tokens)))
 	return user, nil
 }
 

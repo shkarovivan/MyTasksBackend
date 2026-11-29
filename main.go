@@ -69,11 +69,15 @@ func main() {
 	}
 	defer db.Close()
 	log.Printf("database connected")
+	registerPoolMetrics(db)
 
 	srv := newServer(cfg, db)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", healthHandler)
+	// Scrape endpoint for Prometheus; no auth — must stay on the internal
+	// compose network, never published to the outside.
+	mux.Handle("/metrics", metricsHandler())
 	mux.Handle("/v1/task", apiKeyMiddleware(postOnly(srv.handleTask), cfg.appAPIKey))
 	mux.Handle("/v1/search", apiKeyMiddleware(postOnly(srv.handleSearch), cfg.appAPIKey))
 
@@ -84,7 +88,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:         ":" + cfg.port,
-		Handler:      loggingMiddleware(mux),
+		Handler:      metricsMiddleware(loggingMiddleware(mux)),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: cfg.llmTimeout + 60*time.Second,
 		IdleTimeout:  30 * time.Second,

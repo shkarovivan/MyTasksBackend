@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -46,6 +48,26 @@ func (s *server) model(requested string) string {
 // chatCompletion sends a single user prompt to the OpenAI-compatible
 // chat/completions endpoint and returns choices[0].message.content.
 func (s *server) chatCompletion(ctx context.Context, model, prompt string) (string, error) {
+	start := time.Now()
+	content, err := s.chatCompletionInner(ctx, model, prompt)
+	llmDuration.Observe(time.Since(start).Seconds())
+	switch {
+	case err == nil:
+		llmRequests.WithLabelValues("ok").Inc()
+	case isUpstream(err):
+		llmRequests.WithLabelValues("upstream_error").Inc()
+	default:
+		llmRequests.WithLabelValues("failed").Inc()
+	}
+	return content, err
+}
+
+func isUpstream(err error) bool {
+	var upErr *upstreamError
+	return errors.As(err, &upErr)
+}
+
+func (s *server) chatCompletionInner(ctx context.Context, model, prompt string) (string, error) {
 	body, err := json.Marshal(llmChatRequest{
 		Model:    model,
 		Messages: []llmMessage{{Role: "user", Content: prompt}},
