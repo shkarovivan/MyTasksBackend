@@ -3,13 +3,21 @@
   "uid": "mytasks-overview",
   "timezone": "browser",
   "refresh": "30s",
-  "time": { "from": "now-6h", "to": "now" },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "panels": [
     {
       "id": 1,
       "title": "Requests/sec by route",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
       "targets": [
         {
           "expr": "sum by (handler) (rate(http_requests_total[5m]))",
@@ -17,15 +25,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "HTTP requests per second, one line per route (/v1/sync/pull, /v1/task, /health...). Normal: a flat line with rare spikes (app start = sync burst, task created = push). Alarming: constant noise means something is hammering the server."
     },
     {
       "id": 2,
       "title": "HTTP errors (4xx/5xx)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
       "targets": [
         {
           "expr": "sum by (status) (rate(http_requests_total{status=~\"4..|5..\"}[5m]))",
@@ -33,15 +53,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "Requests that ended in 400/401/5xx, per status code. Occasional 401 spikes are normal (stale token before sign-in, health checks). Constant 401 = broken sign-in in the app. Any 500 = backend/DB error, check backend docker logs immediately."
     },
     {
       "id": 3,
       "title": "LLM call latency (p50/p95)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.50, sum by (le) (rate(llm_request_duration_seconds_bucket[5m])))",
@@ -53,15 +85,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "s", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "LLM provider call latency: p50 (median) and p95 (95% of calls are faster). This is THE bottleneck of the system — it explains why the app loader spins for seconds. Normal: p50 ~2-4s, p95 under ~10s. If p95 crawls to 30-60s, ProxyAPI is degraded — check the provider, not your code."
     },
     {
       "id": 4,
       "title": "LLM calls by outcome",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
       "targets": [
         {
           "expr": "sum by (result) (rate(llm_requests_total[5m]))",
@@ -69,15 +113,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "LLM calls per second by outcome: ok / upstream_error (provider returned an error) / failed (network, parsing). Mostly 'ok' is healthy. upstream_error = provider down or key balance empty. Together with the latency panel this answers 'do AI features work and why not'."
     },
     {
       "id": 5,
       "title": "HTTP latency p95 by route",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, sum by (handler, le) (rate(http_request_duration_seconds_bucket[5m])))",
@@ -85,15 +141,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "s", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "95th percentile HTTP latency per route (sync routes included). Sync routes must be milliseconds — if /v1/sync/pull answers in seconds, the problem is on OUR side (see DB pool and Postgres panels). Unlike the LLM panel, this one shows whether MY server is slow."
     },
     {
       "id": 6,
       "title": "Google auth verdicts",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
       "targets": [
         {
           "expr": "sum by (result) (rate(auth_verifications_total[5m]))",
@@ -105,15 +173,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "Google ID-token verifications by verdict: cache_hit (instant, from cache), ok (asked Google — about once per hour per account), invalid/expired (bad token). Healthy: occasional cache_hit/ok. A rain of 'invalid' means someone is knocking with broken tokens. Cache size should not grow without bounds."
     },
     {
       "id": 7,
       "title": "DB pool connections",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
       "targets": [
         {
           "expr": "db_pool_conns",
@@ -125,15 +205,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "short", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "Postgres connection pool: acquired (busy), idle, total, and the max limit (8). Normal: acquired 0-2. Alarming: acquired pinned at max — the pool is exhausted, requests start waiting; either load grew or connections leak. If it pins regularly, raise MaxConns."
     },
     {
       "id": 8,
       "title": "Go runtime (goroutines / memory)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
       "targets": [
         {
           "expr": "go_goroutines{job=\"backend\"}",
@@ -145,15 +237,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "short", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "Go process health: goroutines and allocated memory. Normal: flat goroutine line (5-15, spikes on parallel requests); memory is a sawtooth (alloc -> GC). Alarming: goroutines growing without coming back = a leak (we had one with hung token requests before); memory growing monotonically = a leak."
     },
     {
       "id": 9,
       "title": "Postgres: live vs deleted tasks",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
       "targets": [
         {
           "expr": "pg_stat_user_tables_n_live_tup{relname=\"tasks\"}",
@@ -161,15 +265,27 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "short", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "Approximate row count of the tasks table (from Postgres statistics, no exact COUNT per scrape). A slowly growing line = your data history. A sudden drop = mass deletions (tombstones included, so deleted tasks keep the row — the count drops only if rows get purged)."
     },
     {
       "id": 10,
       "title": "Caddy: upstream requests/sec",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
       "targets": [
         {
           "expr": "sum(rate(caddy_http_reverse_proxy_requests_total[5m]))",
@@ -177,9 +293,16 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "lineInterpolation": "linear" } },
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear"
+          }
+        },
         "overrides": []
-      }
+      },
+      "description": "All requests Caddy proxied to the backend — the sum of the first panel as seen from outside, including TLS handshakes. Should roughly match panel 1. A sustained excess means requests that never reached the backend (TLS rejects, broken URLs) — a subtle indicator of external scanning."
     }
   ],
   "schemaVersion": 39,
