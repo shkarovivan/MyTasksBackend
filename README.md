@@ -25,8 +25,27 @@ Go-бэкенд приложения MyTasks. Три роли в одном се
 | Сервис | Образ | Роль |
 |---|---|---|
 | `db` | postgres:17-alpine | данные задач, volume `pgdata`, healthcheck |
-| `backend` | сборка из Dockerfile | Go 1.25 + pgx (единственная внешняя зависимость) |
-| `caddy` | caddy:2-alpine | TLS-терминация, сертификат Let's Encrypt по TLS-ALPN, автопродление |
+| `backend` | сборка из Dockerfile | Go 1.26; зависимости: pgx + prometheus/client_golang |
+| `caddy` | caddy:2-alpine | TLS-терминация, сертификат Let's Encrypt по TLS-ALPN, автопродление; собственные метрики на :2019 (внутренний) |
+| `postgres-exporter` | prometheuscommunity/postgres-exporter | метрики Postgres (внутренний :9187) |
+| `prometheus` | prom/prometheus | сбор метрик, retention 15 дней / 1 ГБ; UI на `:9090` (только домашняя сеть) |
+| `grafana` | grafana/grafana | дашборды; UI на `:3000` (только домашняя сеть); datasource и дашборд «MyTasks Backend Overview» создаются автоматически (provisioning) |
+
+## Мониторинг
+
+Бэкенд отдаёт метрики Prometheus на `GET /metrics` (без авторизации — доступен
+только внутри compose-сети, наружу не публикуется):
+
+- `http_requests_total{handler,method,status}`, `http_request_duration_seconds`
+  — весь HTTP-слой (все эндпоинты, включая sync);
+- `llm_requests_total{result}`, `llm_request_duration_seconds` — вызовы
+  LLM-провайдера и их латентность (главное узкое место системы);
+- `auth_verifications_total{result}` — вердикты проверки Google ID-токенов;
+- `db_pool_conns{state}` и соседи — пул соединений pgx;
+- стандартный Go runtime (горутины, память, GC).
+
+Смотреть: Grafana `http://<хост>:3000` (дашборд создаётся автоматически) или
+встроенный UI Prometheus `http://<хост>:9090`. Оба — только из домашней сети.
 
 ## Конфигурация (env)
 
@@ -43,6 +62,7 @@ Go-бэкенд приложения MyTasks. Три роли в одном се
 | `DEFAULT_MODEL` | `gpt-5.4-mini` | Модель, если приложение не указало свою |
 | `LLM_TIMEOUT_SECS` | `120` | Таймаут запроса к LLM |
 | `ACCEPT_DEV_TOKENS` | — | `1` = принимать заглушки `dev:<user_id>` (только локальные тесты) |
+| `GRAFANA_USER/PASSWORD` | `admin/mytasks` | Логин Grafana (UI только в домашней сети) |
 
 ## Запуск
 
